@@ -33,3 +33,45 @@ Deno.test("example.config.json is valid", async () => {
   raw[0].events[0].threadId = null;
   parseConfig(raw);
 });
+
+Deno.test("parseConfig validates twitch-chat targets", () => {
+  const chat = {
+    event: "channel.raid",
+    type: "twitch-chat",
+    senderId: "9",
+    message: "hi",
+  };
+  parseConfig([{ channel: "1", events: [chat] }]);
+  for (
+    const invalid of [
+      { ...chat, senderId: "name" },
+      { ...chat, message: "" },
+      { ...chat, color: "pink" },
+      { ...chat, direction: "sideways" },
+      { ...chat, type: "slack" },
+    ]
+  ) {
+    assertThrows(() => parseConfig([{ channel: "1", events: [invalid] }]));
+  }
+});
+
+Deno.test("findTargets filters by direction", () => {
+  const config = parseConfig([{
+    channel: "1",
+    events: [
+      { event: "r", webhook: "https://x.test/both" },
+      { event: "r", webhook: "https://x.test/out", direction: "outgoing" },
+      { event: "r", webhook: "https://x.test/in", direction: "incoming" },
+    ],
+  }]);
+  const hooks = (direction?: "outgoing" | "incoming") =>
+    findTargets(config, "1", "r", direction).map((t) =>
+      "webhook" in t ? t.webhook : ""
+    );
+  assertEquals(hooks("outgoing"), [
+    "https://x.test/both",
+    "https://x.test/out",
+  ]);
+  assertEquals(hooks("incoming"), ["https://x.test/both", "https://x.test/in"]);
+  assertEquals(hooks().length, 3);
+});

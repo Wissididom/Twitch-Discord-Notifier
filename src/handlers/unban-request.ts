@@ -3,7 +3,7 @@
 
 import { codeBlock, unixTimestamp } from "../discord.ts";
 import type { EmbedField } from "../discord.ts";
-import type { EventHandler } from "./types.ts";
+import type { DiscordFormatter } from "./types.ts";
 import {
   COLOR_GRAY,
   COLOR_GREEN,
@@ -13,7 +13,7 @@ import {
   viewercardLink,
 } from "./format.ts";
 
-export const unbanRequestCreate: EventHandler = (event, target) => {
+export const unbanRequestCreate: DiscordFormatter = (event, target) => {
   const fields: EmbedField[] = [];
   if (!target.hideBroadcaster) {
     fields.push(field("Broadcaster", userLink(event, "broadcaster_user")));
@@ -46,7 +46,7 @@ const STATUS_COLORS: Record<string, number> = {
   denied: COLOR_RED,
 };
 
-export const unbanRequestResolve: EventHandler = (event, target) => {
+export const unbanRequestResolve: DiscordFormatter = (event, target) => {
   if (!event.status) return null;
   const fields: EmbedField[] = [];
   if (event.id) fields.push(field("Unban Request ID", event.id));
