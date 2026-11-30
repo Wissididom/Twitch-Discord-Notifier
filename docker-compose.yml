@@ -1,0 +1,14 @@
+services:
+  twitch-discord-notifier:
+    image: "ghcr.io/wissididom/twitch-discord-notifier"
+    restart: unless-stopped
+    ports:
+      - 3000:3000
+    volumes:
+      - type: bind
+        source: ./config.json
+        target: /app/config.json
+        read_only: true
+    env_file: .env
+    environment:
+      PORT: 3000
