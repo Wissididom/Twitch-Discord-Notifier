@@ -2,10 +2,12 @@
   "tasks": {
     "start": "deno run --env -NER main.ts",
     "dev": "deno run --env -NER --watch main.ts",
-    "test": "deno test",
-    "check": "deno fmt --check && deno lint && deno check main.ts auth.ts src"
+    "test": "deno test -R",
+    "check": "deno fmt --check && deno lint && deno check .",
+    "subs": "deno run --env -NE scripts/subscriptions.ts"
   },
   "imports": {
+    "@std/cli": "jsr:@std/cli@^1.0.32",
     "hono": "jsr:@hono/hono@^4.13.23",
     "@std/assert": "jsr:@std/assert@^1"
   }
