@@ -7,9 +7,20 @@ import { getUser, requireEnv } from "./src/twitch.ts";
 
 const DEFAULT_SCOPES = ["moderator:read:unban_requests"];
 
-function getScopes(): string[] {
-  const scopes = Deno.env.get("TWITCH_SCOPES");
-  return scopes ? scopes.split(/[\s,]+/).filter(Boolean) : DEFAULT_SCOPES;
+function parseScopes(scopes: string | undefined) {
+  return scopes?.split(/[\s,]+/).filter(Boolean) ?? [];
+}
+
+/**
+ * Scopes from `?scopes=` (e.g. `/auth?scopes=user:bot,user:write:chat`),
+ * otherwise from TWITCH_SCOPES, otherwise the default.
+ */
+function getScopes(c: Context): string[] {
+  for (const source of [c.req.query("scopes"), Deno.env.get("TWITCH_SCOPES")]) {
+    const scopes = parseScopes(source);
+    if (scopes.length) return scopes;
+  }
+  return DEFAULT_SCOPES;
 }
 
 export function auth(c: Context) {
@@ -17,7 +28,10 @@ export function auth(c: Context) {
   url.searchParams.set("client_id", requireEnv("TWITCH_CLIENT_ID"));
   url.searchParams.set("redirect_uri", requireEnv("TWITCH_REDIRECT_URI"));
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", getScopes().join(" "));
+  url.searchParams.set("scope", getScopes(c).join(" "));
+  // Always show the account picker, so several accounts (moderator, chat
+  // sender, broadcaster) can be authorized from the same browser
+  url.searchParams.set("force_verify", "true");
   return c.redirect(url.toString());
 }
 
