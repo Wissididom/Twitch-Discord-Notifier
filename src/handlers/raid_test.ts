@@ -12,11 +12,25 @@ const event = {
 };
 const target = { event: "channel.raid", webhook: "https://example.com" };
 
-Deno.test("raid: belongs to both channels with their direction", () => {
-  assertEquals(raid.contexts!(event), [
-    { channelId: "1", direction: "outgoing" },
-    { channelId: "2", direction: "incoming" },
-  ]);
+function subscription(condition: Record<string, string>) {
+  return { id: "s", type: "channel.raid", version: "1", status: "", condition };
+}
+
+Deno.test("raid: routed only to the side that subscribed", () => {
+  assertEquals(
+    raid.contexts!(
+      event,
+      subscription({
+        from_broadcaster_user_id: "1",
+        to_broadcaster_user_id: "",
+      }),
+    ),
+    [{ channelId: "1", direction: "outgoing" }],
+  );
+  assertEquals(
+    raid.contexts!(event, subscription({ to_broadcaster_user_id: "2" })),
+    [{ channelId: "2", direction: "incoming" }],
+  );
 });
 
 Deno.test("raid: outgoing and incoming embeds", () => {
