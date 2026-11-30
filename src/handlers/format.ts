@@ -3,6 +3,7 @@ import type { EmbedField } from "../discord.ts";
 export const COLOR_RED = 0xcc3333;
 export const COLOR_GREEN = 0xaaff00;
 export const COLOR_GRAY = 0x808080;
+export const COLOR_PURPLE = 0x9146ff; // Twitch purple
 
 /** Formats a Twitch user (prefix e.g. `user`, `broadcaster_user`) as a link. */
 export function userLink(

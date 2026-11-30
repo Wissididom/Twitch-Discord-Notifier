@@ -14,9 +14,12 @@ const USAGE = `Usage: deno task subs <command>
 Commands:
   list [--status <status>] [--type <type>]
       List all EventSub subscriptions of this app
-  create <type> <channel> [--moderator <login>] [--version <version>]
+  create <type> <channel> [--moderator <login>] [--direction <direction>]
+         [--version <version>]
       Subscribe to <type> for the channel (login name), e.g.
       create channel.unban_request.create somestreamer --moderator somemod
+      create channel.raid somestreamer --direction incoming
+      --direction (channel.raid only): outgoing (default) or incoming
   delete <subscription id>...
       Delete subscriptions
 
@@ -31,7 +34,7 @@ const NEEDS_MODERATOR = new Set([
 ]);
 
 const args = parseArgs(Deno.args, {
-  string: ["status", "type", "moderator", "version"],
+  string: ["status", "type", "moderator", "direction", "version"],
   boolean: ["help"],
   alias: { h: "help" },
 });
@@ -92,9 +95,17 @@ switch (command) {
       console.error(USAGE);
       Deno.exit(1);
     }
-    const condition: Record<string, string> = {
-      broadcaster_user_id: await userId(channel),
-    };
+    const condition: Record<string, string> = {};
+    if (type === "channel.raid") {
+      const direction = args.direction ?? "outgoing";
+      if (direction !== "outgoing" && direction !== "incoming") {
+        throw new Error("--direction must be outgoing or incoming");
+      }
+      const side = direction === "outgoing" ? "from" : "to";
+      condition[`${side}_broadcaster_user_id`] = await userId(channel);
+    } else {
+      condition.broadcaster_user_id = await userId(channel);
+    }
     if (NEEDS_MODERATOR.has(type)) {
       const moderator = args.moderator ?? Deno.env.get("MODERATOR_LOGIN");
       if (!moderator) {

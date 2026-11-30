@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { auth, authCallback } from "./auth.ts";
-import { findTargets, loadConfig } from "./src/config.ts";
+import {
+  type EventTarget,
+  findTargets,
+  loadConfig,
+  usesTwitchChat,
+} from "./src/config.ts";
 import { executeWebhook } from "./src/discord.ts";
 import {
   type EventSubMessage,
@@ -16,11 +21,40 @@ import {
   verifySignature,
 } from "./src/eventsub.ts";
 import { handlers } from "./src/handlers/index.ts";
+import {
+  defaultContexts,
+  type EventContext,
+  type EventHandler,
+  type TwitchEvent,
+} from "./src/handlers/types.ts";
+import { TwitchChat } from "./src/twitch-chat.ts";
 import { requireEnv } from "./src/twitch.ts";
 
 const secret = requireEnv("EVENTSUB_SECRET");
 const config = await loadConfig(Deno.env.get("CONFIG_PATH") ?? "config.json");
 const deduplicator = new MessageDeduplicator();
+
+const twitchChat = usesTwitchChat(config)
+  ? new TwitchChat(
+    requireEnv("TWITCH_CLIENT_ID"),
+    requireEnv("TWITCH_CLIENT_SECRET"),
+  )
+  : null;
+
+function send(
+  target: EventTarget,
+  handler: EventHandler,
+  event: TwitchEvent,
+  context: EventContext,
+): Promise<void> {
+  if (target.type === "twitch-chat") {
+    return twitchChat!.send(context.channelId, target, event);
+  }
+  const payload = handler.discord(event, target, context);
+  return payload
+    ? executeWebhook(target.webhook, target.threadId, payload)
+    : Promise.resolve();
+}
 
 async function dispatch(message: EventSubMessage) {
   const { subscription, event } = message;
@@ -30,24 +64,20 @@ async function dispatch(message: EventSubMessage) {
     console.log(JSON.stringify(event, null, 2));
     return;
   }
-  const targets = findTargets(
-    config,
-    event.broadcaster_user_id,
-    subscription.type,
+  const contexts = (handler.contexts ?? defaultContexts)(event);
+  const deliveries = contexts.flatMap((context) =>
+    findTargets(config, context.channelId, subscription.type, context.direction)
+      .map((target) => send(target, handler, event, context))
   );
-  if (targets.length === 0) {
+  if (deliveries.length === 0) {
     console.log(
-      `${subscription.type} for ${event.broadcaster_user_id} is not configured, skipping`,
+      `${subscription.type} for ${
+        contexts.map((c) => c.channelId).join("/")
+      } is not configured, skipping`,
     );
     return;
   }
-  const results = await Promise.allSettled(targets.map((target) => {
-    const payload = handler(event, target);
-    return payload
-      ? executeWebhook(target.webhook, target.threadId, payload)
-      : Promise.resolve();
-  }));
-  for (const result of results) {
+  for (const result of await Promise.allSettled(deliveries)) {
     if (result.status === "rejected") console.error(result.reason);
   }
 }
@@ -102,7 +132,7 @@ app.post("/", async (c) => {
         console.log(`Skipping duplicate message ${messageId}`);
         return c.body(null, 204);
       }
-      // Answer Twitch right away; slow or failing Discord requests must not
+      // Answer Twitch right away; slow or failing deliveries must not
       // cause Twitch to consider the delivery failed and revoke the
       // subscription.
       dispatch(message).catch(console.error);
