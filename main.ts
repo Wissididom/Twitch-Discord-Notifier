@@ -64,7 +64,7 @@ async function dispatch(message: EventSubMessage) {
     console.log(JSON.stringify(event, null, 2));
     return;
   }
-  const contexts = (handler.contexts ?? defaultContexts)(event);
+  const contexts = (handler.contexts ?? defaultContexts)(event, subscription);
   const deliveries = contexts.flatMap((context) =>
     findTargets(config, context.channelId, subscription.type, context.direction)
       .map((target) => send(target, handler, event, context))
