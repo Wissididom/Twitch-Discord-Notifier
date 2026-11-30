@@ -1,0 +1,5 @@
+.git
+.github
+.env
+config.json
+*_test.ts
