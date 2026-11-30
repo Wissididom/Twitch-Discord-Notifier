@@ -1,0 +1,35 @@
+import { assertEquals, assertThrows } from "@std/assert";
+import { findTargets, parseConfig } from "./config.ts";
+
+const config = parseConfig([
+  {
+    channel: "1",
+    events: [
+      { event: "a", webhook: "https://discord.com/api/webhooks/1/x" },
+      { event: "a", webhook: "https://discord.com/api/webhooks/2/y" },
+      { event: "b", webhook: "https://discord.com/api/webhooks/3/z" },
+    ],
+  },
+]);
+
+Deno.test("findTargets returns all matching targets", () => {
+  assertEquals(findTargets(config, "1", "a").length, 2);
+  assertEquals(findTargets(config, "1", "c"), []);
+  assertEquals(findTargets(config, "2", "a"), []);
+});
+
+Deno.test("parseConfig rejects invalid configs", () => {
+  assertThrows(() => parseConfig({}));
+  assertThrows(() => parseConfig([{ channel: "1" }]));
+  assertThrows(() =>
+    parseConfig([{ channel: "1", events: [{ event: "a", webhook: "nope" }] }])
+  );
+});
+
+Deno.test("example.config.json is valid", async () => {
+  // The example uses a placeholder webhook, so only check the structure
+  const raw = JSON.parse(await Deno.readTextFile("example.config.json"));
+  raw[0].events[0].webhook = "https://discord.com/api/webhooks/1/x";
+  raw[0].events[0].threadId = null;
+  parseConfig(raw);
+});
