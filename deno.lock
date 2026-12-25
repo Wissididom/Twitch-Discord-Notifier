@@ -1,7 +1,7 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@hono/hono@^5.0.4": "5.0.5",
+    "jsr:@hono/hono@^5.0.5": "5.0.5",
     "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/cli@^1.0.32": "1.0.32",
     "jsr:@std/fmt@^1.0.10": "1.0.10",
@@ -37,7 +37,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@hono/hono@^5.0.4",
+      "jsr:@hono/hono@^5.0.5",
       "jsr:@std/assert@^1.0.19",
       "jsr:@std/cli@^1.0.32"
     ]
